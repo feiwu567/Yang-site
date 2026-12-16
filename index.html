@@ -1,126 +1,393 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>我的小站</title>
-  <p><a href="dianhao.html">👉 点这里打开电耗文件</a ></p >
-  <style>
-    * { box-sizing: border-box; }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#05080f">
+<meta name="description" content="Aventador's Garden —— 个人小站：小游戏、工具和随手做的小项目。">
+<title>Aventador's Garden</title>
+<style>
+  :root {
+    --bg: #05080f;
+    --panel: rgba(15, 23, 42, .55);
+    --line: rgba(148, 163, 184, .18);
+    --text: #e6edf7;
+    --muted: #93a4bd;
+    --cyan: #22d3ee;
+    --blue: #38bdf8;
+    --violet: #8b5cf6;
+  }
 
-    body {
-      margin: 0;
-      min-height: 100vh;
-      padding: 24px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-      color: #1f2937;
-      background: #f0f4f8;
-    }
+  * { box-sizing: border-box; }
 
-    .card {
-      width: 100%;
-      max-width: 640px;
-      padding: 40px 32px;
-      background: #fff;
-      border-radius: 16px;
-      box-shadow: 0 12px 40px rgba(15, 23, 42, 0.08);
-    }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    line-height: 1.6;
+    overflow-x: hidden;
+  }
 
-    h1 {
-      margin: 0 0 12px;
-      font-size: clamp(28px, 6vw, 40px);
-      line-height: 1.2;
-    }
+  /* ---------- 背景：三层叠在一起 ---------- */
+  /* 第 1 层：深色底 + 三团柔和的光 */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -3;
+    background:
+      radial-gradient(60rem 40rem at 12% -12%, rgba(56, 189, 248, .20), transparent 60%),
+      radial-gradient(50rem 36rem at 88% -6%, rgba(139, 92, 246, .18), transparent 60%),
+      radial-gradient(44rem 30rem at 50% 112%, rgba(34, 211, 238, .10), transparent 60%),
+      var(--bg);
+  }
 
-    .intro {
-      margin: 0 0 32px;
-      color: #64748b;
-      font-size: 16px;
-      line-height: 1.7;
-    }
+  /* 第 2 层：细网格，中间亮、四周淡出 */
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    background-image:
+      linear-gradient(rgba(148, 163, 184, .075) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(148, 163, 184, .075) 1px, transparent 1px);
+    background-size: 48px 48px;
+    -webkit-mask-image: radial-gradient(ellipse at 50% 32%, #000 25%, transparent 78%);
+            mask-image: radial-gradient(ellipse at 50% 32%, #000 25%, transparent 78%);
+  }
 
-    h2 {
-      margin: 0 0 16px;
-      font-size: 18px;
-    }
+  /* 第 3 层：会动的星点连线（画在 canvas 上，脚本在页面最下面） */
+  #bg {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: -1;
+  }
 
-    .file-list {
-      margin: 0;
-      padding: 0;
-      list-style: none;
-      border-top: 1px solid #e2e8f0;
-    }
+  /* ---------- 版面 ---------- */
+  .wrap {
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: 26px 20px 72px;
+  }
 
-    .file-list li {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      padding: 16px 0;
-      border-bottom: 1px solid #e2e8f0;
-    }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
 
-    .file-name {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-width: 0;
-      font-size: 15px;
-    }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--text);
+    font-weight: 700;
+    letter-spacing: .03em;
+    text-decoration: none;
+  }
 
-    .file-name::before {
-      content: "📄";
-      flex-shrink: 0;
-    }
+  .brand .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--cyan), var(--violet));
+    box-shadow: 0 0 14px var(--cyan);
+  }
 
-    .file-name span {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
+  .brand-note {
+    color: var(--muted);
+    font-size: 12px;
+    letter-spacing: .16em;
+  }
 
-    .download {
-      flex-shrink: 0;
-      padding: 8px 16px;
-      border-radius: 8px;
-      background: #2563eb;
-      color: #fff;
-      font-size: 14px;
-      font-weight: 600;
-      text-decoration: none;
-      transition: background 0.2s;
-    }
+  /* ---------- 标题区 ---------- */
+  .hero { padding: 76px 0 60px; }
 
-    .download:hover { background: #1d4ed8; }
+  .tag {
+    margin: 0 0 14px;
+    color: var(--cyan);
+    font-family: ui-monospace, Consolas, "Courier New", monospace;
+    font-size: 13px;
+    letter-spacing: .2em;
+  }
 
-    @media (max-width: 480px) {
-      body { padding: 16px; }
-      .card { padding: 28px 20px; }
-      .file-list li { gap: 12px; }
-    }
-  </style>
+  h1 {
+    margin: 0 0 18px;
+    font-size: clamp(34px, 7vw, 66px);
+    line-height: 1.1;
+    letter-spacing: .01em;
+    background: linear-gradient(92deg, #ffffff 0%, #bae6fd 48%, #c4b5fd 100%);
+    -webkit-background-clip: text;
+            background-clip: text;
+    color: transparent;
+  }
+
+  .lead {
+    max-width: 40rem;
+    margin: 0 0 34px;
+    color: var(--muted);
+    font-size: clamp(15px, 2.2vw, 18px);
+  }
+
+  /* ---------- Game 按钮 ---------- */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 28px;
+    border-radius: 999px;
+    color: #04121b;
+    font-size: 16px;
+    font-weight: 700;
+    text-decoration: none;
+    background: linear-gradient(92deg, var(--cyan), var(--blue));
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, .14) inset, 0 10px 30px rgba(34, 211, 238, .28);
+    transition: transform .18s ease, box-shadow .18s ease;
+  }
+
+  .btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, .22) inset, 0 14px 38px rgba(34, 211, 238, .42);
+  }
+
+  .btn .arrow { transition: transform .18s ease; }
+  .btn:hover .arrow { transform: translateX(4px); }
+
+  .btn-note {
+    margin: 14px 0 0;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  /* ---------- 内容卡片 ---------- */
+  .section-title {
+    margin: 0 0 18px;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: .2em;
+  }
+
+  .cards {
+    display: grid;
+    gap: 16px;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  }
+
+  .card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 22px;
+    border-radius: 16px;
+    color: inherit;
+    text-decoration: none;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    -webkit-backdrop-filter: blur(8px);
+            backdrop-filter: blur(8px);
+    transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+  }
+
+  .card:hover {
+    transform: translateY(-3px);
+    border-color: rgba(34, 211, 238, .55);
+    box-shadow: 0 16px 40px rgba(2, 8, 20, .6), 0 0 0 1px rgba(34, 211, 238, .22) inset;
+  }
+
+  .card-tag {
+    color: var(--cyan);
+    font-family: ui-monospace, Consolas, "Courier New", monospace;
+    font-size: 12px;
+    letter-spacing: .16em;
+  }
+
+  .card h3 { margin: 2px 0 0; font-size: 19px; }
+
+  .card p {
+    flex: 1;
+    margin: 0;
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  .card-go { color: var(--blue); font-size: 14px; font-weight: 600; }
+
+  /* "敬请期待"用的虚线卡片：不能点 */
+  .card.soon {
+    border-style: dashed;
+    opacity: .65;
+    pointer-events: none;
+  }
+
+  .card.soon .card-tag,
+  .card.soon .card-go { color: var(--muted); }
+
+  footer {
+    margin-top: 56px;
+    color: var(--muted);
+    font-size: 13px;
+    text-align: center;
+  }
+
+  @media (max-width: 520px) {
+    .hero { padding: 50px 0 42px; }
+    .brand-note { display: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .btn, .btn .arrow, .card { transition: none; }
+  }
+</style>
 </head>
 <body>
-  <main class="card">
-    <h1>我的小站</h1>
-    <p class="intro">这是我用AI搭建的第一个网站</p>
 
-    <section aria-labelledby="download-title">
-      <h2 id="download-title">文件下载</h2>
-      <ul class="file-list">
-        <li>
-          <div class="file-name"><span>个人简历.pdf</span></div>
-          <a class="download" href="#">下载</a>
-        </li>
-        <li>
-          <div class="file-name"><span>作品集.zip</span></div>
-          <a class="download" href="#">下载</a>
-        </li>
-      </ul>
+<canvas id="bg" aria-hidden="true"></canvas>
+
+<div class="wrap">
+  <header>
+    <a class="brand" href="./">
+      <span class="dot"></span>
+      <span>Aventador's Garden</span>
+    </a>
+    <span class="brand-note">PERSONAL SITE</span>
+  </header>
+
+  <main>
+    <section class="hero">
+      <p class="tag">// WELCOME</p>
+      <h1>Aventador's Garden</h1>
+      <p class="lead">一个慢慢种东西的地方——小游戏、工具、随手做的小项目，都会放在这里。</p>
+      <a class="btn" href="gomoku.html">
+        <span>Game</span>
+        <span class="arrow">→</span>
+      </a>
+      <p class="btn-note">现在开放：五子棋，和电脑下一盘。</p>
+    </section>
+
+    <section>
+      <h2 class="section-title">花园里有什么</h2>
+      <div class="cards">
+
+        <a class="card" href="gomoku.html">
+          <span class="card-tag">GAME</span>
+          <h3>五子棋</h3>
+          <p>和电脑下一盘。三档难度，可以悔棋、可以让它支一招，手机上也能玩。</p>
+          <span class="card-go">进入 →</span>
+        </a>
+
+        <a class="card" href="dianhao.html">
+          <span class="card-tag">FILE</span>
+          <h3>电耗文件</h3>
+          <p>厂用电耗相关的文件页面。</p>
+          <span class="card-go">打开 →</span>
+        </a>
+
+        <div class="card soon">
+          <span class="card-tag">COMING SOON</span>
+          <h3>更多内容</h3>
+          <p>以后会慢慢往这里加东西。</p>
+          <span class="card-go">敬请期待</span>
+        </div>
+
+        <!--
+          ★ 以后要加新东西：复制下面这一段，贴到上面几段后面，
+            然后改三处：href 改成你的文件名，h3 改标题，p 改一句话说明。
+
+        <a class="card" href="xxx.html">
+          <span class="card-tag">PROJECT</span>
+          <h3>标题</h3>
+          <p>一句话说明这个东西是做什么的。</p>
+          <span class="card-go">进入 →</span>
+        </a>
+
+        -->
+
+      </div>
     </section>
   </main>
+
+  <footer>© 2026 Aventador's Garden</footer>
+</div>
+
+<script>
+/* 背景动画：星点缓慢漂移，靠近的两点之间连一条细线。
+   只用本机的 canvas 画，不加载任何外部文件；手机和旧电脑也能跑。 */
+(function () {
+  var canvas = document.getElementById('bg');
+  if (!canvas || !canvas.getContext) return;
+  var ctx = canvas.getContext('2d');
+  var w = 0, h = 0, pts = [];
+  var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function resize() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    w = window.innerWidth;
+    h = window.innerHeight;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var count = Math.max(24, Math.min(90, Math.round(w * h / 16000)));
+    pts = [];
+    for (var i = 0; i < count; i++) {
+      pts.push({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        vx: (Math.random() - 0.5) * 0.36,
+        vy: (Math.random() - 0.5) * 0.36,
+        r: Math.random() * 1.5 + 0.6
+      });
+    }
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, w, h);
+    var i, j, p, q, dx, dy, d;
+    for (i = 0; i < pts.length; i++) {
+      p = pts[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      if (p.x < 0) p.x = w; else if (p.x > w) p.x = 0;
+      if (p.y < 0) p.y = h; else if (p.y > h) p.y = 0;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(125, 211, 252, 0.75)';
+      ctx.fill();
+    }
+    for (i = 0; i < pts.length; i++) {
+      p = pts[i];
+      for (j = i + 1; j < pts.length; j++) {
+        q = pts[j];
+        dx = p.x - q.x;
+        dy = p.y - q.y;
+        d = dx * dx + dy * dy;
+        if (d < 16900) {                       // 距离小于 130 像素才连线
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(q.x, q.y);
+          ctx.strokeStyle = 'rgba(56, 189, 248, ' + (0.22 * (1 - d / 16900)).toFixed(3) + ')';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+      }
+    }
+  }
+
+  function loop() {
+    draw();
+    window.requestAnimationFrame(loop);
+  }
+
+  resize();
+  window.addEventListener('resize', resize);
+  if (calm) draw();          // 系统设了"减少动态效果"：只画静止的一帧
+  else loop();
+})();
+</script>
 </body>
 </html>
