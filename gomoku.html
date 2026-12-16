@@ -1,0 +1,1287 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>五子棋 · 和我下一盘</title>
+<style>
+  :root {
+    --bg: #171a1f;
+    --panel: #22262d;
+    --line: #333944;
+    --text: #e7e9ee;
+    --muted: #9aa3b2;
+    --accent: #4c9aff;
+    --accent-text: #ffffff;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f3f4f7;
+      --panel: #ffffff;
+      --line: #dfe3ea;
+      --text: #1c2026;
+      --muted: #6b7483;
+      --accent: #2f7de1;
+      --accent-text: #ffffff;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 20px 16px 40px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, "Microsoft YaHei", "Segoe UI", sans-serif;
+    display: flex;
+    justify-content: center;
+    -webkit-text-size-adjust: 100%;
+  }
+  .wrap {
+    display: flex;
+    gap: 20px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 1000px;
+    width: 100%;
+  }
+  /* 棋盘这一列：上面是状态条，下面是棋盘。手机上整列占满宽度 */
+  .col-board {
+    flex: 1 1 320px;
+    min-width: 0;
+    max-width: 572px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    max-width: 572px;
+    aspect-ratio: 1 / 1;
+    border-radius: 10px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.35);
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .side {
+    flex: 1 1 260px;
+    min-width: 0;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  @media (min-width: 900px) {
+    .side { max-width: 320px; }
+  }
+  @media (max-width: 600px) {
+    body { padding: 10px 8px 28px; }
+    .wrap { gap: 12px; }
+    .col-board { gap: 8px; }
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 13px; margin: 0; }
+  .sub a { color: var(--accent); text-decoration: none; }
+  .sub a:hover { text-decoration: underline; }
+  .status {
+    font-size: 17px;
+    font-weight: 600;
+    margin: 0 0 4px;
+    min-height: 24px;
+  }
+  .hint { color: var(--muted); font-size: 13px; margin: 0; }
+  .row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+  .row label { font-size: 13px; color: var(--muted); min-width: 52px; }
+  .row .check {
+    display: flex; align-items: center; gap: 7px;
+    font-size: 13px; color: var(--text); min-width: 0; cursor: pointer;
+  }
+  .check input { width: 17px; height: 17px; margin: 0; cursor: pointer; }
+  select, button {
+    font: inherit;
+    font-size: 14px;
+    border-radius: 7px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--text);
+    padding: 7px 10px;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  input[type="text"] {
+    font: inherit;
+    font-size: 14px;
+    flex: 1;
+    min-width: 0;
+    border-radius: 7px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--text);
+    padding: 7px 10px;
+  }
+  .code {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: 3px;
+    color: var(--accent);
+    -webkit-user-select: all;
+    user-select: all;
+  }
+  #askBox {
+    margin-top: 10px;
+    padding: 10px;
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+  }
+  #askBox p { margin: 0 0 8px; color: var(--text); font-size: 13px; }
+  select { flex: 1; min-width: 0; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  /* 触屏设备：按钮和下拉框做大一点，手指好点；字号 16px 以上可避免 iOS 自动放大页面 */
+  @media (pointer: coarse) {
+    select, button { min-height: 44px; font-size: 16px; padding: 9px 12px; }
+    .row label, .row .check { font-size: 14px; }
+  }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .btns button { flex: 1 1 auto; }
+  .score { display: flex; gap: 8px; text-align: center; }
+  .score div {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 4px;
+  }
+  .score b { display: block; font-size: 20px; }
+  .score span { font-size: 12px; color: var(--muted); }
+  details summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+  textarea {
+    width: 100%;
+    margin-top: 8px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+    line-height: 1.25;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 8px;
+    resize: vertical;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="col-board">
+    <div class="card">
+      <p class="status" id="status">准备开局</p>
+      <p class="hint" id="hint">横竖斜任意方向连成五子即胜。</p>
+    </div>
+    <canvas id="board" aria-label="五子棋棋盘"></canvas>
+  </div>
+
+  <div class="side">
+    <div class="card">
+      <h1>五子棋</h1>
+      <p class="sub" id="subTitle">你点棋盘落子，我马上应一手。</p>
+      <p class="sub"><a href="./">← 返回 Aventador's Garden</a></p>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <label for="mode">模式</label>
+        <select id="mode">
+          <option value="ai" selected>人机对战（我和你下）</option>
+          <option value="pvp">双人对战（同屏面对面）</option>
+          <option value="online">联机对战（各用各的手机）</option>
+        </select>
+      </div>
+      <div id="roomBox" style="display:none">
+        <div id="roomSetup">
+          <div class="btns"><button id="btnCreate">创建房间（我执黑先下）</button></div>
+          <div class="row">
+            <label for="roomIn">房号</label>
+            <input type="text" id="roomIn" maxlength="8" placeholder="家人给你的房号" autocomplete="off">
+          </div>
+          <div class="btns"><button id="btnJoin">加入房间（我执白）</button></div>
+          <p class="hint">两个人都打开这个页面，一个创建房间，另一个输入房号加入。</p>
+        </div>
+        <div id="roomLive" style="display:none">
+          <div class="row"><label>房号</label><span class="code" id="roomCode">—</span></div>
+          <p class="hint" id="netState">正在连接…</p>
+          <div class="btns"><button id="btnLeave">退出房间</button></div>
+        </div>
+        <div id="askBox" style="display:none">
+          <p id="askText"></p>
+          <div class="btns"><button class="primary" id="btnYes">同意</button><button id="btnNo">拒绝</button></div>
+        </div>
+      </div>
+      <div class="row" id="rowLevel">
+        <label for="level">难度</label>
+        <select id="level">
+          <option value="easy">轻松（我偶尔走神）</option>
+          <option value="normal" selected>正常</option>
+          <option value="hard">认真（每步多看几个点）</option>
+        </select>
+      </div>
+      <div class="row" id="rowFirst">
+        <label for="first">先后手</label>
+        <select id="first">
+          <option value="black" selected>我先下（你执黑）</option>
+          <option value="white">你先看一步（你执白）</option>
+        </select>
+      </div>
+      <div class="row">
+        <label for="confirm">防手滑</label>
+        <label class="check"><input type="checkbox" id="confirm">点两下才落子</label>
+      </div>
+      <div class="btns">
+        <button class="primary" id="btnNew">新的一局</button>
+        <button id="btnUndo">悔棋</button>
+        <button id="btnTip">支一招</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="score">
+        <div><b id="sWin">0</b><span id="sWinLabel">你赢</span></div>
+        <div><b id="sLose">0</b><span id="sLoseLabel">我赢</span></div>
+        <div><b id="sDraw">0</b><span>平局</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <details>
+        <summary>当前局面（文字版，可复制给我看）</summary>
+        <textarea id="textBoard" rows="17" readonly></textarea>
+        <div class="btns"><button id="btnCopy">复制局面</button></div>
+      </details>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 纯逻辑部分：棋盘、胜负判断、落子算法（不依赖网页） ========== -->
+<script id="gomoku-core">
+var SIZE = 15;
+var EMPTY = 0, BLACK = 1, WHITE = 2;
+var DIRS = [[1,0],[0,1],[1,1],[1,-1]];
+
+function createBoard() {
+  var b = [];
+  for (var y = 0; y < SIZE; y++) {
+    var row = [];
+    for (var x = 0; x < SIZE; x++) row.push(EMPTY);
+    b.push(row);
+  }
+  return b;
+}
+
+function inBoard(x, y) { return x >= 0 && x < SIZE && y >= 0 && y < SIZE; }
+
+// 以"在 (x,y) 落一颗 color 色子"为前提，沿一个方向取 2r+1 格：
+// 己方记 1，空位记 0，对方或边界记 2。（中心这一格按己方子算）
+function lineStrR(board, x, y, dx, dy, color, r) {
+  var s = '';
+  for (var i = -r; i <= r; i++) {
+    if (i === 0) { s += '1'; continue; }
+    var nx = x + dx * i, ny = y + dy * i;
+    if (!inBoard(nx, ny)) { s += '2'; continue; }
+    var v = board[ny][nx];
+    s += (v === EMPTY ? '0' : (v === color ? '1' : '2'));
+  }
+  return s;
+}
+
+function lineStr(board, x, y, dx, dy, color) {
+  return lineStrR(board, x, y, dx, dy, color, 4);
+}
+
+// 形状表：1 是自己的子，0 是空位，2 是对方子或棋盘边界
+var PATTERNS = [
+  ['11111', 1000000],
+  ['011110', 100000],
+  ['211110', 10000], ['011112', 10000], ['10111', 10000], ['11011', 10000], ['11101', 10000],
+  ['01110', 8000], ['010110', 8000], ['011010', 8000],
+  ['211100', 800], ['001112', 800], ['210110', 800], ['011012', 800],
+  ['211010', 800], ['010112', 800], ['10011', 800], ['11001', 800], ['10101', 800], ['2011102', 800],
+  ['001100', 400], ['011000', 400], ['000110', 400], ['010100', 400], ['001010', 400], ['010010', 400],
+  ['211000', 50], ['000112', 50], ['210100', 50], ['001012', 50],
+  ['210010', 50], ['010012', 50], ['10001', 50]
+];
+
+function countOcc(s, pat) {
+  var n = 0, idx = s.indexOf(pat);
+  while (idx !== -1) { n++; idx = s.indexOf(pat, idx + 1); }
+  return n;
+}
+
+function scoreLine(s) {
+  var total = 0;
+  for (var p = 0; p < PATTERNS.length; p++) {
+    var c = countOcc(s, PATTERNS[p][0]);
+    if (c) total += c * PATTERNS[p][1];
+  }
+  return total;
+}
+
+// 同样的棋形只需要算一次，结果记下来复用，速度能快十倍以上
+var lineCache = new Map();
+
+// 在空位 (x,y) 落 color 色子，能得多少分（越大越值得下）
+function evalPoint(board, x, y, color) {
+  var total = 0;
+  for (var d = 0; d < 4; d++) {
+    var s = lineStr(board, x, y, DIRS[d][0], DIRS[d][1], color);
+    var sc = lineCache.get(s);
+    if (sc === undefined) { sc = scoreLine(s); lineCache.set(s, sc); }
+    total += sc;
+  }
+  return total;
+}
+
+// 落子后是否连成五子；连成则返回这一串棋子的坐标
+function winCheck(board, x, y) {
+  var color = board[y][x];
+  if (color === EMPTY) return { win: false, line: [] };
+  for (var d = 0; d < 4; d++) {
+    var dx = DIRS[d][0], dy = DIRS[d][1];
+    var line = [[x, y]];
+    var i, nx, ny;
+    for (i = 1; i < 5; i++) { nx = x + dx * i; ny = y + dy * i; if (inBoard(nx, ny) && board[ny][nx] === color) line.push([nx, ny]); else break; }
+    for (i = 1; i < 5; i++) { nx = x - dx * i; ny = y - dy * i; if (inBoard(nx, ny) && board[ny][nx] === color) line.unshift([nx, ny]); else break; }
+    if (line.length >= 5) return { win: true, line: line };
+  }
+  return { win: false, line: [] };
+}
+
+// 值得考虑的空位：已有棋子周围 radius 格以内
+function candidates(board, radius) {
+  var r = radius || 2;
+  var seen = {}, out = [], any = false;
+  for (var y = 0; y < SIZE; y++) for (var x = 0; x < SIZE; x++) if (board[y][x] !== EMPTY) { any = true; break; }
+  if (!any) return [[7, 7]];
+  for (var yy = 0; yy < SIZE; yy++) {
+    for (var xx = 0; xx < SIZE; xx++) {
+      if (board[yy][xx] === EMPTY) continue;
+      for (var dy = -r; dy <= r; dy++) {
+        for (var dx = -r; dx <= r; dx++) {
+          var nx = xx + dx, ny = yy + dy;
+          if (!inBoard(nx, ny) || board[ny][nx] !== EMPTY) continue;
+          var key = ny * SIZE + nx;
+          if (!seen[key]) { seen[key] = 1; out.push([nx, ny]); }
+        }
+      }
+    }
+  }
+  return out;
+}
+
+function centerBias(x, y) {
+  return 14 - (Math.abs(x - 7) + Math.abs(y - 7)) * 1.5;
+}
+
+var WIN_SCORE = 1000000;
+
+// 各难度的思考时间、最多算几步、每步看几个候选点（毫秒 / 步数 / 个数）。测试时可以临时调小。
+// 说明：实测这版算法算 4 步以上反而比算 3 步更弱（看得到对方的反击、却看不到自己的后续），
+// 所以"认真"和"正常"都算 3 步，区别在于认真每一步多看几个候选点、想得久一点。
+var TUNING = { hardBudget: 700, normalBudget: 400, hardMaxDepth: 3, normalMaxDepth: 3, hardBreadth: 12, normalBreadth: 8 };
+var lastInfo = { depth: 0 };   // 上一步实际算到了第几层
+
+// 给整个局面打分：我的棋形分 - 对方的棋形分（站在 aiColor 一方看）
+function evaluate(board, aiColor) {
+  var opp = aiColor === BLACK ? WHITE : BLACK, total = 0;
+  for (var y = 0; y < SIZE; y++) {
+    for (var x = 0; x < SIZE; x++) {
+      var v = board[y][x];
+      if (v === aiColor) total += evalPoint(board, x, y, aiColor);
+      else if (v === opp) total -= evalPoint(board, x, y, opp);
+    }
+  }
+  return total;
+}
+
+var FOUR_PATS = ['211110', '011112', '10111', '11011', '11101'];
+var OPEN3_PATS = ['01110', '010110', '011010'];
+
+function hasAny(s, pats) {
+  for (var i = 0; i < pats.length; i++) if (s.indexOf(pats[i]) !== -1) return true;
+  return false;
+}
+
+// 假设已经落了子，这条线上还有几个空位能让我下一步连五
+function winPoints(s) {
+  var n = 0;
+  for (var i = 0; i < s.length; i++) {
+    if (s[i] !== '0') continue;
+    if ((s.slice(0, i) + '1' + s.slice(i + 1)).indexOf('11111') !== -1) n++;
+  }
+  return n;
+}
+
+// 在 (x,y) 落 color 色子会形成什么形状：
+// score 总分；five 是否直接连五；winPts 落下后还剩几个"再下一子就连五"的点；openThrees 造出几个活三
+function shapeOf(board, x, y, color) {
+  var total = 0, five = false, winPts = 0, openThrees = 0;
+  for (var d = 0; d < 4; d++) {
+    var dx = DIRS[d][0], dy = DIRS[d][1];
+    var s = lineStr(board, x, y, dx, dy, color);
+    var sc = lineCache.get(s);
+    if (sc === undefined) { sc = scoreLine(s); lineCache.set(s, sc); }
+    total += sc;
+    if (s.indexOf('11111') !== -1) { five = true; continue; }
+    if (s.indexOf('011110') !== -1 || hasAny(s, FOUR_PATS)) {
+      winPts += winPoints(lineStrR(board, x, y, dx, dy, color, 5));
+    }
+    if (hasAny(s, OPEN3_PATS)) openThrees++;
+  }
+  return { score: total, five: five, winPts: winPts, openThrees: openThrees };
+}
+
+// 列出 color 一方值得下的点，按"眼前得分"从高到低排
+function generateMoves(board, color, limit, radius) {
+  var opp = color === BLACK ? WHITE : BLACK;
+  var cands = candidates(board, radius);
+  var arr = [];
+  for (var i = 0; i < cands.length; i++) {
+    var x = cands[i][0], y = cands[i][1];
+    var sh = shapeOf(board, x, y, color);
+    var def = evalPoint(board, x, y, opp);
+    arr.push({ x: x, y: y, atk: sh.score, def: def, five: sh.five, winPts: sh.winPts, openThrees: sh.openThrees,
+      s: sh.score + def * 1.05 + centerBias(x, y) });
+  }
+  arr.sort(function (a, b) { return b.s - a.s; });
+  if (limit && arr.length > limit) arr.length = limit;
+  return arr;
+}
+
+// 这一方下一手就能连五吗
+function findFive(moves) {
+  for (var i = 0; i < moves.length; i++) if (moves[i].five) return moves[i];
+  return null;
+}
+
+// 这一方下一手就能做出"活四 / 双冲四 / 四三杀"吗——对方最多堵一个点，等于已经赢了
+// （注意：必须是同一手棋造出两个威胁；两手棋各造一个四不算，对方堵得过来）
+function findKill(moves) {
+  for (var i = 0; i < moves.length; i++) {
+    var m = moves[i];
+    if (m.winPts >= 2 || (m.winPts >= 1 && m.openThrees >= 1)) return m;
+  }
+  return null;
+}
+
+// 想太久就中途收手（结果作废，用上一层算完的）
+var deadline = 0, aborted = false;
+function timeUp() { if (Date.now() > deadline) aborted = true; return aborted; }
+
+// 往后推演 depth 步。color 是轮到谁下；返回站在 aiColor 一方看的分数
+function search(board, depth, alpha, beta, color, aiColor, breadth) {
+  var opp = color === BLACK ? WHITE : BLACK;
+  var moves = generateMoves(board, color, breadth, 1);
+  if (!moves.length) return 0;
+  var i, m, v;
+  var sign = color === aiColor ? 1 : -1;
+  var winScore = sign * (WIN_SCORE + depth * 1000);
+  // 1) 我这一步就能连五
+  if (findFive(moves)) return winScore;
+  // 2) 对方下一步就要连五：只能堵这一手
+  for (i = 0; i < moves.length; i++) {
+    if (moves[i].def >= WIN_SCORE) { moves = [moves[i]]; break; }
+  }
+  // 3) 一步做出活四 / 双冲四 / 四三杀，对方堵不住
+  if (findKill(moves)) return winScore;
+  if (depth <= 1) return evaluate(board, aiColor);
+
+  if (color === aiColor) {
+    var best = -Infinity;
+    for (i = 0; i < moves.length; i++) {
+      m = moves[i];
+      if (timeUp()) return 0;
+      board[m.y][m.x] = color;
+      v = search(board, depth - 1, alpha, beta, opp, aiColor, breadth);
+      board[m.y][m.x] = EMPTY;
+      if (v > best) best = v;
+      if (best > alpha) alpha = best;
+      if (alpha >= beta) break;
+    }
+    return best;
+  }
+  var low = Infinity;
+  for (i = 0; i < moves.length; i++) {
+    m = moves[i];
+    if (timeUp()) return 0;
+    board[m.y][m.x] = color;
+    v = search(board, depth - 1, alpha, beta, opp, aiColor, breadth);
+    board[m.y][m.x] = EMPTY;
+    if (v < low) low = v;
+    if (low < beta) beta = low;
+    if (alpha >= beta) break;
+  }
+  return low;
+}
+
+// 顶层搜索：根节点看得宽一点（周围两格）
+function rootSearch(board, depth, aiColor, breadth) {
+  var opp = aiColor === BLACK ? WHITE : BLACK;
+  var moves = generateMoves(board, aiColor, 12, 2);
+  if (!moves.length) return null;
+  var i, m, v;
+  var five = findFive(moves);
+  if (five) return { move: [five.x, five.y], score: WIN_SCORE + depth * 1000, kill: true };
+  var forced = [];
+  for (i = 0; i < moves.length; i++) if (moves[i].def >= WIN_SCORE) forced.push(moves[i]);
+  if (forced.length === 1) return { move: [forced[0].x, forced[0].y], score: 0, forced: true };
+  if (forced.length > 1) moves = forced;
+  var kill = findKill(moves);
+  if (kill) return { move: [kill.x, kill.y], score: WIN_SCORE + depth * 1000, kill: true };
+
+  var best = null, bestScore = -Infinity, alpha = -Infinity;
+  for (i = 0; i < moves.length; i++) {
+    m = moves[i];
+    if (timeUp()) return null;
+    board[m.y][m.x] = aiColor;
+    v = search(board, depth - 1, alpha, Infinity, opp, aiColor, breadth);
+    board[m.y][m.x] = EMPTY;
+    if (aborted) return null;
+    if (v > bestScore) { bestScore = v; best = m; }
+    if (bestScore > alpha) alpha = bestScore;
+  }
+  return best ? { move: [best.x, best.y], score: bestScore } : null;
+}
+
+// 选一步棋。aiColor 是我方颜色，level: easy | normal | hard
+function pickMove(board, aiColor, level) {
+  var human = aiColor === BLACK ? WHITE : BLACK;
+  var scored = generateMoves(board, aiColor, 0, 2);
+  if (!scored.length) return null;
+  var i, m, r;
+
+  // 1. 自己能直接连五
+  var five = findFive(scored);
+  if (five) return [five.x, five.y];
+  // 2. 对方马上要连五，只有一种堵法
+  var forced = [];
+  for (i = 0; i < scored.length; i++) if (scored[i].def >= WIN_SCORE) forced.push(scored[i]);
+  if (forced.length === 1) return [forced[0].x, forced[0].y];
+  // 3. 一步做出活四 / 双冲四 / 四三杀，对方堵不住（轻松模式不查这一条，会走神）
+  if (level !== 'easy') {
+    var kill = findKill(scored);
+    if (kill) return [kill.x, kill.y];
+  }
+
+  if (level === 'easy') {
+    // 轻松：只看眼前，随机性大，容易走神
+    var bestE = null, bestES = -Infinity;
+    for (i = 0; i < scored.length; i++) {
+      m = scored[i];
+      var se = m.atk * 0.6 + m.def * 0.5 + centerBias(m.x, m.y) + Math.random() * 2500;
+      if (se > bestES) { bestES = se; bestE = m; }
+    }
+    return [bestE.x, bestE.y];
+  }
+
+  var budget = level === 'hard' ? TUNING.hardBudget : TUNING.normalBudget;   // 最多想多久（毫秒）
+  var maxDepth = level === 'hard' ? TUNING.hardMaxDepth : TUNING.normalMaxDepth;
+  var breadth = level === 'hard' ? TUNING.hardBreadth : TUNING.normalBreadth;
+  deadline = Date.now() + budget;
+  aborted = false;
+  lastInfo.depth = 0;
+  var bestMove = null;
+  // 一层一层往深算：从浅到深，每层都从上一步的最好结果接着用；时间到了就停在算完的那一层
+  for (var d = 2; d <= maxDepth; d++) {
+    r = rootSearch(board, d, aiColor, breadth);
+    if (aborted || !r || !r.move) break;        // 这一层没算完，作废，用上一层的结果
+    bestMove = r.move;
+    lastInfo.depth = d;
+    if (r.forced) break;
+    if (r.score >= WIN_SCORE) break;           // 已经算到必胜，不用再深挖
+    if (timeUp()) break;
+  }
+  if (!bestMove) bestMove = [scored[0].x, scored[0].y];
+  return bestMove;
+}
+
+var G = { SIZE: SIZE, EMPTY: EMPTY, BLACK: BLACK, WHITE: WHITE, createBoard: createBoard, inBoard: inBoard,
+  lineStr: lineStr, evalPoint: evalPoint, winCheck: winCheck, candidates: candidates, pickMove: pickMove,
+  evaluate: evaluate, generateMoves: generateMoves, shapeOf: shapeOf, findFive: findFive, findKill: findKill,
+  TUNING: TUNING, lastInfo: lastInfo };
+
+if (typeof module !== 'undefined' && module.exports) module.exports = G;
+</script>
+
+<!-- ========== 界面部分：画棋盘、点鼠标、按钮 ========== -->
+<script id="gomoku-ui">
+(function () {
+  var SIZE = G.SIZE, EMPTY = G.EMPTY, BLACK = G.BLACK, WHITE = G.WHITE;
+  var CELL = 36, MARGIN = 34;
+  var BOARD_PX = MARGIN * 2 + CELL * (SIZE - 1);
+
+  var canvas = document.getElementById('board');
+  var ctx = canvas.getContext('2d');
+  var elStatus = document.getElementById('status');
+  var elHint = document.getElementById('hint');
+  var elSub = document.getElementById('subTitle');
+  var elMode = document.getElementById('mode');
+  var elLevel = document.getElementById('level');
+  var elFirst = document.getElementById('first');
+  var elConfirm = document.getElementById('confirm');
+  var rowLevel = document.getElementById('rowLevel');
+  var rowFirst = document.getElementById('rowFirst');
+  var elWinLabel = document.getElementById('sWinLabel');
+  var elLoseLabel = document.getElementById('sLoseLabel');
+  var btnNew = document.getElementById('btnNew');
+  var btnUndo = document.getElementById('btnUndo');
+  var btnTip = document.getElementById('btnTip');
+  var elText = document.getElementById('textBoard');
+  var btnCopy = document.getElementById('btnCopy');
+  var roomBox = document.getElementById('roomBox');
+  var roomSetup = document.getElementById('roomSetup');
+  var roomLive = document.getElementById('roomLive');
+  var elRoomCode = document.getElementById('roomCode');
+  var elRoomIn = document.getElementById('roomIn');
+  var elNet = document.getElementById('netState');
+  var askBox = document.getElementById('askBox');
+  var askText = document.getElementById('askText');
+  var btnCreate = document.getElementById('btnCreate');
+  var btnJoin = document.getElementById('btnJoin');
+  var btnLeave = document.getElementById('btnLeave');
+  var btnYes = document.getElementById('btnYes');
+  var btnNo = document.getElementById('btnNo');
+
+  var board, moves, humanColor, aiColor;
+  var mode = 'ai';             // 'ai' 人机 | 'pvp' 同屏双人 | 'online' 联机
+  var turn = BLACK;            // 现在轮到哪个颜色下（黑先，所以按手数奇偶算）
+  var pending = null;          // 防手滑：点了但还没确认的落点
+  var gameOver = false, thinking = false;
+  var gameToken = 0;            // 每开一局 +1，用来作废上一局没算完的 AI 思考
+  var lastMove = null, winLine = null, tipMove = null, lastResult = null;
+  var score = { win: 0, lose: 0, draw: 0 };        // 人机：你赢 / 我赢 / 平局
+  var score2 = { black: 0, white: 0, draw: 0 };    // 双人：黑赢 / 白赢 / 平局
+  var score3 = { win: 0, lose: 0, draw: 0 };       // 联机：你赢 / 对方赢 / 平局
+
+  // 联机状态
+  var inRoom = false, myColor = BLACK, myGid = 0, peerCid = '', peerOnline = false, askKind = null;
+
+  // 触屏设备默认打开"点两下才落子"，手指不容易点错
+  if (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) elConfirm.checked = true;
+
+  function setupCanvas() {
+    var dpr = window.devicePixelRatio || 1;
+    canvas.width = BOARD_PX * dpr;
+    canvas.height = BOARD_PX * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function cellCenter(x, y) { return [MARGIN + x * CELL, MARGIN + y * CELL]; }
+
+  function draw() {
+    ctx.clearRect(0, 0, BOARD_PX, BOARD_PX);
+
+    // 棋盘底色
+    var grad = ctx.createLinearGradient(0, 0, BOARD_PX, BOARD_PX);
+    grad.addColorStop(0, '#ecc57a');
+    grad.addColorStop(1, '#d9a85a');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, BOARD_PX, BOARD_PX);
+
+    // 网格
+    ctx.strokeStyle = 'rgba(60,40,10,.75)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (var i = 0; i < SIZE; i++) {
+      var p = MARGIN + i * CELL;
+      ctx.moveTo(MARGIN, p); ctx.lineTo(BOARD_PX - MARGIN, p);
+      ctx.moveTo(p, MARGIN); ctx.lineTo(p, BOARD_PX - MARGIN);
+    }
+    ctx.stroke();
+
+    // 星位
+    ctx.fillStyle = 'rgba(60,40,10,.85)';
+    [[3,3],[3,11],[11,3],[11,11],[7,7]].forEach(function (s) {
+      var c = cellCenter(s[0], s[1]);
+      ctx.beginPath(); ctx.arc(c[0], c[1], 3.2, 0, Math.PI * 2); ctx.fill();
+    });
+
+    // 坐标
+    ctx.fillStyle = 'rgba(60,40,10,.75)';
+    ctx.font = '11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (var k = 0; k < SIZE; k++) {
+      var q = MARGIN + k * CELL;
+      ctx.fillText(String.fromCharCode(65 + k), q, 14);
+      ctx.fillText(String(k + 1), 14, q);
+    }
+
+    // 待确认的落点：半透明棋子 + 虚线圈，再点一次同一格才真的落下
+    if (pending) {
+      var pc = cellCenter(pending.x, pending.y);
+      ctx.save();
+      ctx.globalAlpha = 0.6;
+      ctx.fillStyle = pending.color === BLACK ? '#141414' : '#ffffff';
+      ctx.beginPath(); ctx.arc(pc[0], pc[1], CELL * 0.44, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = '#e03131';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.arc(pc[0], pc[1], CELL * 0.47, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // 支招标记
+    if (tipMove) {
+      var t = cellCenter(tipMove[0], tipMove[1]);
+      ctx.strokeStyle = '#1f9d55';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.arc(t[0], t[1], CELL * 0.42, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // 棋子
+    var R = CELL * 0.44;
+    for (var y = 0; y < SIZE; y++) {
+      for (var x = 0; x < SIZE; x++) {
+        var v = board[y][x];
+        if (v === EMPTY) continue;
+        var c = cellCenter(x, y);
+        ctx.save();
+        ctx.shadowColor = 'rgba(0,0,0,.35)';
+        ctx.shadowBlur = 4;
+        ctx.shadowOffsetX = 1.5;
+        ctx.shadowOffsetY = 2;
+        var g = ctx.createRadialGradient(c[0] - R * 0.35, c[1] - R * 0.35, R * 0.1, c[0], c[1], R);
+        if (v === BLACK) { g.addColorStop(0, '#5a5a5a'); g.addColorStop(1, '#0c0c0c'); }
+        else { g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#cfcfcf'); }
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(c[0], c[1], R, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // 最后一手
+    if (lastMove) {
+      var lc = cellCenter(lastMove.x, lastMove.y);
+      ctx.strokeStyle = '#e03131';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(lc[0], lc[1], R * 0.45, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    // 胜利连珠
+    if (winLine && winLine.length) {
+      var a = cellCenter(winLine[0][0], winLine[0][1]);
+      var b = cellCenter(winLine[winLine.length - 1][0], winLine[winLine.length - 1][1]);
+      ctx.strokeStyle = 'rgba(224,49,49,.9)';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+      ctx.lineCap = 'butt';
+    }
+  }
+
+  function boardToText() {
+    var lines = ['    ' + 'ABCDEFGHIJKLMNO'.split('').join(' '), '   ' + new Array(SIZE * 2).join('-')];
+    for (var y = 0; y < SIZE; y++) {
+      var row = String(y + 1);
+      while (row.length < 3) row = ' ' + row;
+      row += ' ';
+      for (var x = 0; x < SIZE; x++) {
+        var v = board[y][x];
+        row += (v === EMPTY ? '.' : (v === BLACK ? 'X' : 'O')) + ' ';
+      }
+      lines.push(row);
+    }
+    lines.push('');
+    var who = mode === 'pvp' ? '双人对战' : (mode === 'online' ? '联机对战' : '你执' + (humanColor === BLACK ? 'X' : 'O'));
+    lines.push('X=黑  O=白  ' + who + '  共' + moves.length + '手');
+    return lines.join('\n');
+  }
+
+  function netStateText() {
+    if (!inRoom) return '';
+    if (!net.ok) return '正在连接中转服务…（断线会自动重连）';
+    return peerOnline ? '已连接 · 对方在线' : '已连接 · 等待对方加入';
+  }
+
+  function updateUI() {
+    var text, hint, pv = mode === 'pvp', on = mode === 'online';
+    var youName = humanColor === BLACK ? '黑子' : '白子';
+    if (gameOver) {
+      if (lastResult === 'draw') { text = '平局'; hint = '棋盘下满了，不分胜负。'; }
+      else if (pv) { text = (lastResult === 'black' ? '黑方赢了！' : '白方赢了！'); hint = '连成五子。点"新的一局"再来。'; }
+      else if (on) { text = (lastResult === 'win' ? '你赢了！' : '对方赢了'); hint = '点"新的一局"，双方交换黑白再来。'; }
+      else if (lastResult === 'win') { text = '你赢了！'; hint = '连成五子，这局归你。点"新的一局"再来。'; }
+      else { text = '我赢了'; hint = '我的五子连成了。点"新的一局"再来。'; }
+    } else if (thinking) {
+      text = '我在想…'; hint = '稍等一下，马上落子。';
+    } else if (on) {
+      var mine = myColor === BLACK ? '黑子' : '白子';
+      if (!inRoom) { text = '联机对战'; hint = '创建房间，或输入家人的房号加入。'; }
+      else if (!net.ok) { text = '正在连接…'; hint = '网络不通时会自动重连，稍等一下。'; }
+      else if (!peerOnline) { text = '等待对方加入…'; hint = '把房号 ' + net.room + ' 发给家人，对方输入房号就能进来。'; }
+      else if (turn !== myColor) { text = '轮到对方下'; hint = '等对方落子…'; }
+      else { text = '轮到你了（' + mine + '）'; hint = pending ? '再点一次刚才那个位置，确认落子。' : '点棋盘落子。'; }
+    } else if (pv) {
+      text = '轮到' + (turn === BLACK ? '黑方' : '白方') + '下';
+      hint = pending ? '再点一次刚才那个位置，确认落子。' : '两个人轮流点棋盘落子；不确定就点"支一招"。';
+    } else if (moves.length === 0) {
+      text = '你先下（' + youName + '）'; hint = '点棋盘上任意交叉点落子。';
+    } else {
+      text = '轮到你了（' + youName + '）';
+      hint = pending ? '再点一次刚才那个位置，确认落子。' : '点棋盘落子；不确定就点"支一招"。';
+    }
+    elStatus.textContent = text;
+    elHint.textContent = hint;
+    var lastIsMine = moves.length && moves[moves.length - 1].color === myColor;
+    btnUndo.disabled = thinking || moves.length === 0 || (on && (!inRoom || !peerOnline || !lastIsMine));
+    btnTip.disabled = thinking || gameOver || (on && (!inRoom || turn !== myColor));
+    elWinLabel.textContent = pv ? '黑赢' : (on ? '你赢' : '你赢');
+    elLoseLabel.textContent = pv ? '白赢' : (on ? '对方赢' : '我赢');
+    var sc = pv ? score2 : (on ? score3 : score);
+    document.getElementById('sWin').textContent = pv ? sc.black : sc.win;
+    document.getElementById('sLose').textContent = pv ? sc.white : sc.lose;
+    document.getElementById('sDraw').textContent = sc.draw;
+    elText.value = boardToText();
+    canvas.style.cursor = (thinking || gameOver || (on && (!inRoom || !peerOnline || turn !== myColor))) ? 'default' : 'pointer';
+    if (on) elNet.textContent = netStateText();
+  }
+
+  function resetBoard() {
+    board = G.createBoard();
+    moves = [];
+    gameOver = false; thinking = false;
+    lastMove = null; winLine = null; tipMove = null; lastResult = null; pending = null;
+    turn = BLACK;
+    gameToken++;   // 换局了：之前没算完的 AI 思考结果作废
+  }
+
+  // silent：只重建棋盘、不计分（用于同步完整棋谱时）
+  function place(x, y, color, silent) {
+    board[y][x] = color;
+    moves.push({ x: x, y: y, color: color });
+    lastMove = { x: x, y: y, color: color };
+    tipMove = null;
+    pending = null;
+    turn = (moves.length % 2 === 0) ? BLACK : WHITE;
+    var w = G.winCheck(board, x, y);
+    if (w.win) {
+      winLine = w.line;
+      gameOver = true;
+      if (mode === 'pvp') {
+        lastResult = color === BLACK ? 'black' : 'white';
+        if (!silent) { if (color === BLACK) score2.black++; else score2.white++; }
+      } else if (mode === 'online') {
+        lastResult = (color === myColor) ? 'win' : 'lose';
+        if (!silent) { if (color === myColor) score3.win++; else score3.lose++; }
+      } else {
+        lastResult = (color === humanColor) ? 'win' : 'lose';
+        if (!silent) { if (color === humanColor) score.win++; else score.lose++; }
+      }
+    } else if (moves.length >= SIZE * SIZE) {
+      gameOver = true;
+      lastResult = 'draw';
+      if (!silent) {
+        if (mode === 'pvp') score2.draw++;
+        else if (mode === 'online') score3.draw++;
+        else score.draw++;
+      }
+    }
+    draw();
+    updateUI();
+  }
+
+  function revertScore() {
+    if (!lastResult) return;
+    if (mode === 'pvp') {
+      if (lastResult === 'black') score2.black--;
+      else if (lastResult === 'white') score2.white--;
+      else score2.draw--;
+    } else if (mode === 'online') {
+      if (lastResult === 'win') score3.win--;
+      else if (lastResult === 'lose') score3.lose--;
+      else score3.draw--;
+    } else {
+      if (lastResult === 'win') score.win--;
+      else if (lastResult === 'lose') score.lose--;
+      else score.draw--;
+    }
+    lastResult = null;
+  }
+
+  function aiTurn() {
+    thinking = true;
+    var token = gameToken;
+    updateUI();
+    setTimeout(function () {
+      if (token !== gameToken) return;   // 等的时候已经换局了，这一步作废
+      var mv = G.pickMove(board, aiColor, elLevel.value);
+      thinking = false;
+      if (mv) place(mv[0], mv[1], aiColor);
+      else updateUI();
+    }, 260);
+  }
+
+  // 悔棋。forceCount：指定撤几步（联机时固定撤 1 步）
+  function undo(forceCount) {
+    if (moves.length === 0) return;
+    revertScore();
+    gameOver = false; winLine = null; tipMove = null; pending = null;
+    var removeCount = forceCount || ((mode === 'ai' && moves[moves.length - 1].color === aiColor && moves.length >= 2) ? 2 : 1);
+    for (var i = 0; i < removeCount && moves.length; i++) {
+      var m = moves.pop();
+      board[m.y][m.x] = EMPTY;
+    }
+    turn = (moves.length % 2 === 0) ? BLACK : WHITE;
+    lastMove = moves.length ? moves[moves.length - 1] : null;
+    draw();
+    updateUI();
+  }
+
+  function showTip() {
+    if (thinking || gameOver) return;
+    if (mode === 'online' && (!inRoom || turn !== myColor)) return;
+    var who = mode === 'pvp' ? turn : (mode === 'online' ? myColor : humanColor);
+    var mv = G.pickMove(board, who, 'hard');
+    if (mv) { tipMove = mv; pending = null; draw(); updateUI(); }
+  }
+
+  function commit(x, y, color) {
+    if (mode === 'online') {
+      var i = moves.length;
+      place(x, y, color);
+      netSend({ t: 'move', cid: net.cid, gid: myGid, i: i, x: x, y: y, c: color });
+      return;
+    }
+    place(x, y, color);
+    if (!gameOver && mode === 'ai') aiTurn();
+  }
+
+  canvas.addEventListener('click', function (e) {
+    if (thinking || gameOver) return;
+    if (mode === 'online') {
+      if (!inRoom || !peerOnline) { note('对方还没上线，暂时不能落子'); return; }
+      if (turn !== myColor) { note('还没轮到你'); return; }
+    }
+    var r = canvas.getBoundingClientRect();
+    var px = (e.clientX - r.left) * (BOARD_PX / r.width);
+    var py = (e.clientY - r.top) * (BOARD_PX / r.height);
+    var x = Math.round((px - MARGIN) / CELL);
+    var y = Math.round((py - MARGIN) / CELL);
+    if (!G.inBoard(x, y) || board[y][x] !== EMPTY) return;
+    var color = mode === 'pvp' ? turn : (mode === 'online' ? myColor : humanColor);
+    if (elConfirm.checked) {
+      // 防手滑：第一次点只是预览，再点同一格才落子；点别处则改预览位置
+      if (pending && pending.x === x && pending.y === y) commit(x, y, color);
+      else { pending = { x: x, y: y, color: color }; draw(); updateUI(); }
+      return;
+    }
+    commit(x, y, color);
+  });
+
+  function newGame() {
+    mode = elMode.value;
+    if (mode !== 'online' && inRoom) leaveRoom();
+    resetBoard();
+    humanColor = (elFirst.value === 'black') ? BLACK : WHITE;
+    aiColor = (humanColor === BLACK) ? WHITE : BLACK;
+    var pv = mode === 'pvp', on = mode === 'online';
+    rowLevel.style.display = (pv || on) ? 'none' : '';
+    rowFirst.style.display = (pv || on) ? 'none' : '';
+    roomBox.style.display = on ? '' : 'none';
+    elSub.textContent = pv ? '两个人共用这台设备，轮流落子。'
+      : (on ? '各用各的设备，输入同一个房号就能一起下。' : '你点棋盘落子，我马上应一手。');
+    draw();
+    updateUI();
+    if (!pv && !on && aiColor === BLACK) aiTurn();
+  }
+
+  // ============ 联机：极简 MQTT 客户端（只用连接 / 订阅 / 发消息，不依赖任何外部库） ============
+  var BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+  var net = { ws: null, cid: '', room: '', topic: '', ok: false, buf: null, ping: null, retry: null, fails: 0, idx: 0, want: false };
+  var TE = new TextEncoder(), TD = new TextDecoder();
+  var noteTimer = null;
+
+  function encStr(s) {
+    var b = TE.encode(s), o = new Uint8Array(2 + b.length);
+    o[0] = b.length >> 8; o[1] = b.length & 255; o.set(b, 2);
+    return o;
+  }
+  function varint(n) { var o = []; do { var d = n % 128; n = Math.floor(n / 128); if (n > 0) d |= 128; o.push(d); } while (n > 0); return o; }
+  function cat(a) {
+    var n = 0, i, p = 0;
+    for (i = 0; i < a.length; i++) n += a[i].length;
+    var o = new Uint8Array(n);
+    for (i = 0; i < a.length; i++) { o.set(a[i], p); p += a[i].length; }
+    return o;
+  }
+  function pkt(type, body) { var l = varint(body.length); return cat([new Uint8Array([type]), new Uint8Array(l), body]); }
+  // 0x26 = 清除会话 + 带遗嘱 + 遗嘱保留（掉线时由中转服务替我发"我离线了"）
+  function connectPkt(cid, willTopic, willMsg) {
+    return pkt(0x10, cat([encStr('MQTT'), new Uint8Array([0x04, 0x26, 0x00, 0x1E]),
+      encStr(cid), encStr(willTopic), encStr(willMsg)]));
+  }
+  function subPkt(topic) { return pkt(0x82, cat([new Uint8Array([0x00, 0x01]), encStr(topic), new Uint8Array([0x00])])); }
+  function pubPkt(topic, msg, retain) { return pkt(retain ? 0x31 : 0x30, cat([encStr(topic), TE.encode(msg)])); }
+
+  function netSend(obj, retain) {
+    if (!net.ok || !net.ws) return false;
+    try { net.ws.send(pubPkt(net.topic, JSON.stringify(obj), retain)); return true; } catch (e) { return false; }
+  }
+
+  function netOpen() {
+    if (!net.want) return;
+    var url = BROKERS[net.idx % BROKERS.length];
+    var ws;
+    try { ws = new WebSocket(url, 'mqtt'); } catch (e) { return netRetry(); }
+    net.ws = ws;
+    net.buf = new Uint8Array(0);
+    ws.binaryType = 'arraybuffer';
+    ws.onopen = function () {
+      ws.send(connectPkt(net.cid, net.topic, JSON.stringify({ t: 'presence', cid: net.cid, on: false })));
+    };
+    ws.onmessage = function (ev) {
+      var d = new Uint8Array(ev.data), all = new Uint8Array(net.buf.length + d.length);
+      all.set(net.buf); all.set(d, net.buf.length); net.buf = all;
+      for (;;) {
+        if (net.buf.length < 2) return;
+        var mult = 1, len = 0, i = 1;
+        for (;;) { if (i >= net.buf.length) return; var b = net.buf[i++]; len += (b & 127) * mult; mult *= 128; if (!(b & 128)) break; }
+        if (net.buf.length < i + len) return;
+        var type = net.buf[0] >> 4, body = net.buf.slice(i, i + len);
+        net.buf = net.buf.slice(i + len);
+        if (type === 2) {
+          if (body[1] !== 0) { try { ws.close(); } catch (e) {} return; }
+          ws.send(subPkt(net.topic));
+        } else if (type === 9) {
+          netReady();
+        } else if (type === 3) {
+          var tl = (body[0] << 8) | body[1];
+          try { onNet(JSON.parse(TD.decode(body.slice(2 + tl)))); } catch (e) {}
+        }
+      }
+    };
+    ws.onerror = function () {};
+    ws.onclose = function () {
+      if (net.ws !== ws) return;
+      net.ws = null; net.ok = false;
+      clearInterval(net.ping); net.ping = null;
+      if (net.want) netRetry(); else updateUI();
+    };
+  }
+
+  function netRetry() {
+    net.fails++;
+    if (net.fails % 2 === 0) net.idx++;      // 同一个中转连不上两次，就换下一个
+    updateUI();
+    clearTimeout(net.retry);
+    net.retry = setTimeout(netOpen, 2000);
+  }
+
+  function netReady() {
+    net.ok = true; net.fails = 0;
+    clearInterval(net.ping);
+    net.ping = setInterval(function () { try { net.ws.send(new Uint8Array([0xC0, 0x00])); } catch (e) {} }, 25000);
+    netSend({ t: 'presence', cid: net.cid, on: true }, true);
+    netSend({ t: 'hello', cid: net.cid });
+    updateUI();
+  }
+
+  function note(msg) {
+    if (mode !== 'online') return;
+    elNet.textContent = msg;
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(updateUI, 2600);
+  }
+
+  function flash(msg) {
+    elHint.textContent = msg;
+    setTimeout(updateUI, 2500);
+  }
+
+  function makeCode() {
+    var s = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', o = '';
+    for (var i = 0; i < 5; i++) o += s.charAt(Math.floor(Math.random() * s.length));
+    return o;
+  }
+
+  function joinRoom(code, color) {
+    net.room = code;
+    net.topic = 'ag-gomoku-v1/' + code;
+    net.cid = 'ag' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+    net.want = true; net.fails = 0; net.idx = 0;
+    myColor = color; myGid = 0; peerCid = ''; peerOnline = false; inRoom = true;
+    roomSetup.style.display = 'none';
+    roomLive.style.display = '';
+    elRoomCode.textContent = code;
+    resetBoard();
+    draw();
+    updateUI();
+    netOpen();
+  }
+
+  function leaveRoom() {
+    netSend({ t: 'presence', cid: net.cid, on: false }, true);
+    net.want = false;
+    clearTimeout(net.retry); clearInterval(net.ping);
+    try { if (net.ws) net.ws.close(); } catch (e) {}
+    net.ws = null; net.ok = false;
+    inRoom = false; peerOnline = false; peerCid = ''; askKind = null;
+    roomSetup.style.display = '';
+    roomLive.style.display = 'none';
+    askBox.style.display = 'none';
+    resetBoard();
+    draw();
+    updateUI();
+  }
+
+  function showAsk(kind, text) {
+    askKind = kind;
+    askText.textContent = text;
+    askBox.style.display = '';
+  }
+  function hideAsk() { askKind = null; askBox.style.display = 'none'; }
+
+  function packMoves() {
+    return moves.map(function (m) { return { x: m.x, y: m.y, c: m.color }; });
+  }
+
+  function applySync(msg) {
+    var list = msg.moves || [];
+    if (msg.gid < myGid) return;
+    if (msg.gid === myGid && list.length <= moves.length) return;   // 对方的不比我的新
+    myGid = msg.gid;
+    resetBoard();
+    for (var i = 0; i < list.length; i++) {
+      var m = list[i];
+      if (G.inBoard(m.x, m.y) && board[m.y][m.x] === EMPTY) place(m.x, m.y, m.c, true);
+    }
+    draw();
+    updateUI();
+  }
+
+  function applyRemoteMove(msg) {
+    if (msg.gid < myGid) return;
+    if (msg.gid > myGid) { myGid = msg.gid; resetBoard(); }
+    if (msg.i > moves.length) { netSend({ t: 'hello', cid: net.cid }); return; }   // 漏了几手，要一份完整棋谱
+    if (msg.i < moves.length) return;                                              // 重复的，忽略
+    if (!G.inBoard(msg.x, msg.y) || board[msg.y][msg.x] !== EMPTY) return;
+    place(msg.x, msg.y, msg.c, false);
+  }
+
+  function startNewOnline() {
+    myGid++;
+    myColor = (myColor === BLACK) ? WHITE : BLACK;
+    resetBoard();
+    hideAsk();
+    draw();
+    updateUI();
+    note('新的一局开始，你执' + (myColor === BLACK ? '黑' : '白'));
+  }
+
+  function onNet(msg) {
+    if (!msg || !msg.t || msg.cid === net.cid) return;      // 忽略自己发的
+    if (msg.t === 'presence') {
+      if (msg.on) { peerCid = msg.cid; peerOnline = true; netSend({ t: 'hello', cid: net.cid }); }
+      else if (msg.cid === peerCid) peerOnline = false;
+      updateUI();
+      return;
+    }
+    peerCid = msg.cid; peerOnline = true;
+    if (msg.t === 'hello') {
+      netSend({ t: 'sync', cid: net.cid, gid: myGid, moves: packMoves() });
+    } else if (msg.t === 'sync') {
+      applySync(msg);
+    } else if (msg.t === 'move') {
+      applyRemoteMove(msg);
+    } else if (msg.t === 'undoReq') {
+      showAsk('undo', '对方想悔棋（撤回最后一步），同意吗？');
+    } else if (msg.t === 'undoYes') {
+      hideAsk(); undo(1); note('对方同意了悔棋');
+    } else if (msg.t === 'undoNo') {
+      note('对方拒绝了悔棋');
+    } else if (msg.t === 'newReq') {
+      showAsk('new', '对方想再来一局（双方交换黑白），同意吗？');
+    } else if (msg.t === 'newYes') {
+      startNewOnline();
+    } else if (msg.t === 'newNo') {
+      note('对方暂时不想再来');
+    }
+    updateUI();
+  }
+
+  // ============ 按钮 ============
+  btnNew.addEventListener('click', function () {
+    if (mode === 'online' && inRoom) {
+      if (!peerOnline) { note('对方不在线，等对方进来再发起'); return; }
+      netSend({ t: 'newReq', cid: net.cid });
+      note('已发出请求，等对方同意');
+      return;
+    }
+    newGame();
+  });
+  btnUndo.addEventListener('click', function () {
+    if (mode === 'online') {
+      if (!inRoom || !peerOnline) return;
+      if (!moves.length || moves[moves.length - 1].color !== myColor) { note('只能悔你自己刚下的那一步'); return; }
+      netSend({ t: 'undoReq', cid: net.cid });
+      note('已发出悔棋请求，等对方同意');
+      return;
+    }
+    if (thinking) return;
+    undo();
+  });
+  btnTip.addEventListener('click', showTip);
+  elFirst.addEventListener('change', newGame);
+  elMode.addEventListener('change', newGame);
+  elConfirm.addEventListener('change', function () {
+    pending = null;
+    draw();
+    updateUI();
+  });
+  btnCreate.addEventListener('click', function () { joinRoom(makeCode(), BLACK); });
+  btnJoin.addEventListener('click', function () {
+    var code = (elRoomIn.value || '').trim().toUpperCase();
+    if (code.length < 3) { flash('房号不对，问问对方给你的是哪几个字'); return; }
+    joinRoom(code, WHITE);
+  });
+  btnLeave.addEventListener('click', leaveRoom);
+  btnYes.addEventListener('click', function () {
+    var k = askKind;
+    hideAsk();
+    if (k === 'undo') { netSend({ t: 'undoYes', cid: net.cid }); undo(1); }
+    else if (k === 'new') { netSend({ t: 'newYes', cid: net.cid }); startNewOnline(); }
+  });
+  btnNo.addEventListener('click', function () {
+    var k = askKind;
+    hideAsk();
+    if (k === 'undo') netSend({ t: 'undoNo', cid: net.cid });
+    else if (k === 'new') netSend({ t: 'newNo', cid: net.cid });
+  });
+  btnCopy.addEventListener('click', function () {
+    elText.select();
+    if (navigator.clipboard) navigator.clipboard.writeText(elText.value);
+    else document.execCommand('copy');
+    btnCopy.textContent = '已复制';
+    setTimeout(function () { btnCopy.textContent = '复制局面'; }, 1200);
+  });
+
+  setupCanvas();
+  newGame();
+  window.addEventListener('resize', setupCanvas);
+})();
+</script>
+</body>
+</html>
